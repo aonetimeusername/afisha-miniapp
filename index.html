@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Афиша Самарканда — прототип</title>
+<!-- Библиотека Telegram нужна только внутри Telegram. В обычном браузере страница работает и без неё. -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #f4f1ea; --card: #ffffff; --text: #1d1c1a; --muted: #6d6860; --line: rgba(0,0,0,.09);
+    --accent: #1b5fae; --on-accent: #ffffff; --gold: #a86f00; --bad: #b3261e; --ok: #1f7a4d;
+    --radius: 16px; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 6px 18px rgba(0,0,0,.05);
+  }
+  :root[data-theme="dark"] {
+    --bg: #11141a; --card: #1a1f28; --text: #f2efe8; --muted: #9aa1ad; --line: rgba(255,255,255,.1);
+    --accent: #62a8f5; --on-accent: #0b1420; --gold: #f1bd4b; --bad: #ff8a80; --ok: #6fd3a0;
+    --shadow: 0 1px 2px rgba(0,0,0,.4);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; overscroll-behavior-y: none; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; padding: 0; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .app { max-width: 480px; margin: 0 auto; min-height: 100vh; padding: 0 16px calc(84px + env(safe-area-inset-bottom)); }
+
+  .top { display: flex; align-items: center; gap: 12px; padding: 14px 0 10px; }
+  .mark { width: 38px; height: 38px; border-radius: 12px; flex: none; background:
+    conic-gradient(from 22.5deg, #1b5fae 0 12.5%, #e9b949 0 25%, #1b5fae 0 37.5%, #2a9d8f 0 50%, #1b5fae 0 62.5%, #e9b949 0 75%, #1b5fae 0 87.5%, #2a9d8f 0); }
+  .brand { flex: 1; min-width: 0; }
+  .brand b { display: block; font-size: 18px; letter-spacing: -.01em; }
+  .brand span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lang { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+  .lang button { padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .lang button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .demo { margin: 0 0 12px; padding: 7px 12px; border-radius: 10px; border: 1px dashed var(--gold); color: var(--gold); font-size: 12.5px; font-weight: 600; text-align: center; }
+
+  .search { width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); outline-offset: 0; }
+  .search::placeholder { color: var(--muted); }
+  .row { display: flex; gap: 8px; overflow-x: auto; padding: 10px 16px; margin: 0 -16px; scrollbar-width: none; }
+  .row::-webkit-scrollbar { display: none; }
+  .chip { flex: none; padding: 8px 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .day { flex: none; width: 52px; padding: 7px 0 8px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); text-align: center; }
+  .day small { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .day b { display: block; font-size: 18px; line-height: 1.2; }
+  .day.off small { color: var(--bad); }
+  .day[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .day[aria-pressed="true"] small { color: inherit; opacity: .85; }
+
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 18px 0 8px; font-weight: 700; }
+  .card { display: flex; gap: 12px; width: 100%; text-align: left; background: var(--card); border-radius: var(--radius); padding: 10px; margin-bottom: 10px; box-shadow: var(--shadow); position: relative; }
+  .pic { flex: none; width: 76px; height: 76px; border-radius: 12px; display: grid; place-items: center; font-size: 32px; color: #fff; position: relative; overflow: hidden; }
+  .pic::before { content: ""; position: absolute; inset: 0; opacity: .22; background: repeating-conic-gradient(from 0deg at 50% 50%, #fff 0 15deg, transparent 0 30deg); }
+  .pic span { position: relative; }
+  .info { flex: 1; min-width: 0; padding-right: 30px; }
+  .cat { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+  .title { font-weight: 650; font-size: 16px; line-height: 1.25; margin: 2px 0 4px; }
+  .meta { font-size: 13px; color: var(--muted); }
+  .price { font-size: 14px; font-weight: 700; color: var(--gold); margin-top: 4px; }
+  .price.free { color: var(--ok); }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; margin: 4px 6px 0 0; border: 1px solid currentColor; }
+  .tag.moved { color: var(--gold); } .tag.cancel { color: var(--bad); } .tag.kids { color: var(--ok); } .tag.repeat { color: var(--muted); }
+  .cancelled .title { text-decoration: line-through; opacity: .7; }
+  .heart { position: absolute; top: 6px; right: 6px; width: 40px; height: 40px; display: grid; place-items: center; font-size: 20px; color: var(--muted); border-radius: 50%; }
+  .heart[aria-pressed="true"] { color: #e0245e; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+  .empty b { display: block; font-size: 34px; margin-bottom: 6px; }
+
+  .cal-head { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 10px; }
+  .cal-head b { font-size: 18px; text-transform: capitalize; }
+  .cal-head button { width: 40px; height: 40px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); font-size: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .grid .wd { font-size: 11px; color: var(--muted); text-align: center; padding: 4px 0; text-transform: uppercase; }
+  .cell { aspect-ratio: 1; border-radius: 12px; display: grid; place-items: center; position: relative; font-weight: 600; }
+  .cell.has { background: var(--card); border: 1px solid var(--line); }
+  .cell.has::after { content: ""; position: absolute; bottom: 6px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+  .cell.today { box-shadow: inset 0 0 0 2px var(--accent); }
+  .cell[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .cell[aria-pressed="true"]::after { background: var(--on-accent); }
+  .cell:disabled { color: var(--muted); opacity: .55; cursor: default; }
+
+  .box { background: var(--card); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; box-shadow: var(--shadow); }
+  .box h3 { margin: 0 0 10px; font-size: 15px; }
+  .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+  .note { font-size: 14px; color: var(--muted); margin: 0; }
+  .steps { margin: 0; padding-left: 20px; font-size: 14px; }
+  .steps li { margin-bottom: 6px; }
+
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--card); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  .tabs div { max-width: 480px; margin: 0 auto; display: flex; }
+  .tabs button { flex: 1; padding: 9px 0 8px; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .tabs i { display: block; font-style: normal; font-size: 20px; line-height: 1.2; }
+  .tabs button[aria-current="page"] { color: var(--accent); }
+
+  .veil { position: fixed; inset: 0; z-index: 10; background: rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; max-width: 480px; margin: 0 auto; max-height: 92vh; overflow-y: auto; background: var(--bg);
+    border-radius: 22px 22px 0 0; transform: translateY(105%); transition: transform .25s ease; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .open .veil { opacity: 1; pointer-events: auto; }
+  .open .sheet { transform: none; }
+  .hero { height: 190px; display: grid; place-items: center; font-size: 72px; color: #fff; position: relative; overflow: hidden; border-radius: 22px 22px 0 0; }
+  .hero::before { content: ""; position: absolute; inset: 0; opacity: .2; background: repeating-conic-gradient(from 0deg at 50% 120%, #fff 0 6deg, transparent 0 12deg); }
+  .hero span { position: relative; }
+  .close { position: absolute; top: 12px; right: 12px; width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,.4); color: #fff; font-size: 20px; }
+  .body { padding: 16px; }
+  .body h1 { font-size: 22px; line-height: 1.2; margin: 4px 0 12px; letter-spacing: -.01em; }
+  .facts { background: var(--card); border-radius: var(--radius); padding: 4px 14px; box-shadow: var(--shadow); }
+  .fact { display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .fact:last-child { border-bottom: 0; }
+  .fact i { font-style: normal; width: 22px; text-align: center; flex: none; }
+  .fact div { flex: 1; min-width: 0; }
+  .fact small { display: block; color: var(--muted); font-size: 13px; }
+  .link { color: var(--accent); font-weight: 600; font-size: 14px; }
+  .about { margin: 14px 2px; font-size: 15px; }
+  .actions { display: flex; gap: 8px; }
+  .btn { flex: 1; padding: 14px; border-radius: 14px; background: var(--accent); color: var(--on-accent); font-weight: 700; text-align: center; }
+  .btn.ghost { flex: none; width: 52px; background: var(--card); color: var(--text); border: 1px solid var(--line); font-size: 20px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); z-index: 20; background: #222; color: #fff; padding: 10px 16px;
+    border-radius: 12px; font-size: 14px; opacity: 0; pointer-events: none; transition: all .2s; max-width: 88vw; text-align: center; }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { .sheet, .veil, .toast { transition: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="mark" aria-hidden="true"></div>
+    <div class="brand"><b id="brand"></b><span id="sub"></span></div>
+    <div class="lang" role="group" aria-label="Язык / Til">
+      <button data-act="lang" data-v="ru">RU</button><button data-act="lang" data-v="uz">OʻZ</button>
+    </div>
+  </header>
+  <p class="demo" id="demo"></p>
+  <main id="view"></main>
+</div>
+<nav class="tabs"><div id="tabs"></div></nav>
+<div class="veil" data-act="close"></div>
+<section class="sheet" id="sheet" aria-modal="true" role="dialog"></section>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+/* ---------- Тексты интерфейса. Узбекский — черновик, перед запуском его вычитывает носитель. ---------- */
+const T = {
+  ru: { brand: "Афиша Самарканда", sub: "куда пойти сегодня и на выходных", search: "Событие или место", all: "Все", today: "Сегодня", tomorrow: "Завтра",
+        weekend: "Выходные", kids: "С детьми", free: "Бесплатно", sum: "сум", feed: "Афиша", cal: "Календарь", fav: "Избранное", more: "Ещё",
+        none: "Ничего не нашлось", noneHint: "Снимите фильтр или выберите другой день.", favNone: "Пока пусто", favHint: "Нажмите на сердечко у события, и оно появится здесь.",
+        ticket: "Купить билет", signup: "Записаться", map: "Показать на карте", share: "Поделиться", org: "Организатор", moved: "Перенесено",
+        was: "было", cancelled: "Отменено", repeat: "Повторяется", language: "Язык", theme: "Оформление", auto: "Как в Telegram", autoWeb: "Как в системе",
+        light: "Светлое", dark: "Тёмное", about: "О прототипе", aboutText: "Это кликабельный прототип. События выдуманы для примера, даты считаются от сегодняшнего дня. Кнопки покупки и записи в рабочей версии ведут на страницу организатора.",
+        orgTitle: "Организаторам", orgSteps: ["Организатор пишет боту и заполняет событие по шагам.", "Видит предпросмотр карточки и отправляет на проверку.", "Администратор одобряет заявку в закрытом чате.", "Событие появляется здесь и в канале. Перенос и отмена обновляют и карточку, и пост."],
+        demo: "Прототип: события выдуманы для примера", copied: "Ссылка скопирована", demoLink: "В рабочей версии здесь откроется страница организатора", saved: "Добавлено в избранное", removed: "Убрано из избранного", events: "событий" },
+  uz: { brand: "Samarqand afishasi", sub: "bugun va dam olish kunlari qayerga borish", search: "Tadbir yoki joy", all: "Hammasi", today: "Bugun", tomorrow: "Ertaga",
+        weekend: "Dam olish kunlari", kids: "Bolalar bilan", free: "Bepul", sum: "soʻm", feed: "Afisha", cal: "Taqvim", fav: "Saralangan", more: "Yana",
+        none: "Hech narsa topilmadi", noneHint: "Filtrni olib tashlang yoki boshqa kunni tanlang.", favNone: "Hozircha boʻsh", favHint: "Tadbirdagi yurakchani bosing, u shu yerda paydo boʻladi.",
+        ticket: "Chipta olish", signup: "Yozilish", map: "Xaritada koʻrsatish", share: "Ulashish", org: "Tashkilotchi", moved: "Koʻchirildi",
+        was: "avval", cancelled: "Bekor qilindi", repeat: "Takrorlanadi", language: "Til", theme: "Koʻrinish", auto: "Telegramdagidek", autoWeb: "Tizimdagidek",
+        light: "Yorugʻ", dark: "Qorongʻi", about: "Prototip haqida", aboutText: "Bu bosib koʻrish mumkin boʻlgan prototip. Tadbirlar namuna uchun oʻylab topilgan, sanalar bugundan hisoblanadi. Ishchi versiyada chipta va yozilish tugmalari tashkilotchi sahifasiga olib boradi.",
+        orgTitle: "Tashkilotchilarga", orgSteps: ["Tashkilotchi botga yozadi va tadbirni bosqichma-bosqich toʻldiradi.", "Kartochkani oldindan koʻradi va tekshiruvga yuboradi.", "Administrator arizani yopiq chatda tasdiqlaydi.", "Tadbir shu yerda va kanalda paydo boʻladi. Koʻchirish va bekor qilish kartochkani ham, postni ham yangilaydi."],
+        demo: "Prototip: tadbirlar namuna uchun oʻylab topilgan", copied: "Havola nusxalandi", demoLink: "Ishchi versiyada bu yerda tashkilotchi sahifasi ochiladi", saved: "Saralanganlarga qoʻshildi", removed: "Saralanganlardan olib tashlandi", events: "ta tadbir" }
+};
+const MONTHS = { ru: ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"],
+                 uz: ["yanvar","fevral","mart","aprel","may","iyun","iyul","avgust","sentabr","oktabr","noyabr","dekabr"] };
+const MONTHS_NOM = { ru: ["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"], uz: MONTHS.uz };
+const WEEK = { ru: ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"], uz: ["yakshanba","dushanba","seshanba","chorshanba","payshanba","juma","shanba"] };
+const WEEK_SHORT = { ru: ["вс","пн","вт","ср","чт","пт","сб"], uz: ["ya","du","se","ch","pa","ju","sh"] };
+
+const CATS = {
+  concert: { ru: "Концерт", uz: "Konsert", icon: "🎻", bg: "linear-gradient(135deg,#1b5fae,#0d2e5a)" },
+  theatre: { ru: "Театр", uz: "Teatr", icon: "🎭", bg: "linear-gradient(135deg,#8e2f5c,#3f1230)" },
+  kids:    { ru: "Детям", uz: "Bolalarga", icon: "🪁", bg: "linear-gradient(135deg,#2a9d8f,#125048)" },
+  tour:    { ru: "Экскурсия", uz: "Sayohat", icon: "🕌", bg: "linear-gradient(135deg,#c98a1b,#6e4300)" },
+  craft:   { ru: "Мастер-класс", uz: "Mahorat darsi", icon: "🏺", bg: "linear-gradient(135deg,#b5532d,#5c2410)" },
+  expo:    { ru: "Выставка", uz: "Koʻrgazma", icon: "🧵", bg: "linear-gradient(135deg,#6b4fb3,#2c1d5c)" },
+  food:    { ru: "Еда", uz: "Taomlar", icon: "🍚", bg: "linear-gradient(135deg,#3f8f3a,#1a4a17)" },
+  cinema:  { ru: "Кино", uz: "Kino", icon: "🎬", bg: "linear-gradient(135deg,#3a4656,#161c25)" },
+  sport:   { ru: "Спорт", uz: "Sport", icon: "🧘", bg: "linear-gradient(135deg,#1f8fa8,#0d4452)" },
+  talk:    { ru: "Лекция", uz: "Maʼruza", icon: "📜", bg: "linear-gradient(135deg,#7a6a4f,#3b3122)" }
+};
+const P = {   // площадки: название на двух языках и точка на карте (координаты примерные)
+  registan: { ru: "Площадь Регистан", uz: "Registon maydoni", ll: "39.6548,66.9758" },
+  bibi:     { ru: "Сбор у мечети Биби-Ханым", uz: "Bibixonim masjidi oldida yigʻilish", ll: "39.6608,66.9796" },
+  siab:     { ru: "Сиабский базар", uz: "Siyob bozori", ll: "39.6622,66.9803" },
+  afro:     { ru: "Музей Афросиаб", uz: "Afrosiyob muzeyi", ll: "39.6722,66.9869" },
+  bulvar:   { ru: "Университетский бульвар", uz: "Universitet xiyoboni", ll: "39.6490,66.9610" },
+  puppet:   { ru: "Кукольный театр", uz: "Qoʻgʻirchoq teatri", ll: "39.6530,66.9640" },
+  studio:   { ru: "Мастерская «Гончарный круг»", uz: "«Kulol charxi» ustaxonasi", ll: "39.6575,66.9720" },
+  gallery:  { ru: "Галерея «Шёлковый путь»", uz: "«Ipak yoʻli» galereyasi", ll: "39.6510,66.9680" },
+  club:     { ru: "Клуб «Сцена»", uz: "«Sahna» klubi", ll: "39.6470,66.9590" },
+  park:     { ru: "Центральный парк", uz: "Markaziy bogʻ", ll: "39.6500,66.9570" }
+};
+/* day: число — через сколько дней от сегодня; "sat" и "sun" — ближайшие суббота и воскресенье. */
+const EVENTS = [
+  { id: "maqom", day: 0, time: "19:00", cat: "concert", place: "registan", price: 120000, cta: "ticket",
+    title: { ru: "Вечер макома у Регистана", uz: "Registon yonida maqom kechasi" }, org: { ru: "Ансамбль «Наво»", uz: "«Navo» ansambli" },
+    about: { ru: "Классический маком в живом исполнении: танбур, дутар и доира. Полтора часа без антракта.", uz: "Jonli ijroda mumtoz maqom: tanbur, dutor va doira. Tanaffussiz bir yarim soat." } },
+  { id: "plov", day: 0, time: "12:00", cat: "food", place: "siab", price: 0, kids: true, cta: "signup",
+    title: { ru: "Праздник самаркандского плова", uz: "Samarqand oshi bayrami" }, org: { ru: "Гильдия ошпазов", uz: "Oshpazlar uyushmasi" },
+    about: { ru: "Пять казанов, дегустация и мастер-класс от ошпаза. Вход свободный, порция плова за свой счёт.", uz: "Besh qozon, tatib koʻrish va oshpazdan mahorat darsi. Kirish bepul, osh pullik." } },
+  { id: "jazz", day: 0, time: "20:30", cat: "concert", place: "club", price: 100000, cta: "ticket", moved: { day: -1, time: "20:00" },
+    title: { ru: "Джаз на крыше", uz: "Tomdagi jaz" }, org: { ru: "Клуб «Сцена»", uz: "«Sahna» klubi" },
+    about: { ru: "Квартет играет стандарты и узбекские мелодии в джазовой обработке. Купленные билеты действительны на новую дату.", uz: "Kvartet jaz standartlari va oʻzbek kuylarini ijro etadi. Sotib olingan chiptalar yangi sanada amal qiladi." } },
+  { id: "puppet", day: 1, time: "12:00", cat: "kids", place: "puppet", price: 40000, kids: true, cta: "ticket",
+    title: { ru: "Спектакль «Насреддин и звёзды»", uz: "«Nasriddin va yulduzlar» spektakli" }, org: { ru: "Кукольный театр", uz: "Qoʻgʻirchoq teatri" },
+    about: { ru: "Кукольный спектакль для детей от четырёх лет. Идёт 50 минут, на узбекском и русском языках.", uz: "Toʻrt yoshdan katta bolalar uchun qoʻgʻirchoq spektakli. 50 daqiqa, oʻzbek va rus tillarida." } },
+  { id: "sunrise", day: 1, time: "06:30", cat: "tour", place: "bibi", price: 150000, cta: "signup",
+    title: { ru: "Экскурсия «Самарканд на рассвете»", uz: "«Tongdagi Samarqand» sayohati" }, org: { ru: "Гид Дильшод", uz: "Gid Dilshod" },
+    about: { ru: "Пешая прогулка по старому городу, пока нет толпы. Три часа, группа до восьми человек.", uz: "Olomon yoʻq paytda eski shahar boʻylab piyoda sayr. Uch soat, guruh sakkiz kishigacha." } },
+  { id: "cinema", day: 1, time: "20:00", cat: "cinema", place: "bulvar", price: 0, cta: "signup",
+    title: { ru: "Кино под открытым небом", uz: "Ochiq osmon ostida kino" }, org: { ru: "Киноклуб «Экран»", uz: "«Ekran» kinoklubi" },
+    about: { ru: "Показ классики узбекского кино с русскими субтитрами. Возьмите плед.", uz: "Oʻzbek kinosi durdonalari ruscha subtitrlar bilan. Adyol olib keling." } },
+  { id: "ceramics", day: "sat", time: "11:00", cat: "craft", place: "studio", price: 80000, kids: true, cta: "signup",
+    title: { ru: "Роспись керамики для всей семьи", uz: "Butun oila uchun kulolchilik buyumlarini boʻyash" }, org: { ru: "Мастерская «Гончарный круг»", uz: "«Kulol charxi» ustaxonasi" },
+    about: { ru: "Расписываем пиалу и забираем её после обжига. Все материалы включены.", uz: "Piyolani boʻyaymiz va pishirilgandan keyin olib ketamiz. Barcha materiallar narxga kiradi." } },
+  { id: "yoga", day: "sat", time: "08:00", cat: "sport", place: "park", price: 30000, cta: "signup", repeat: { ru: "каждую субботу", uz: "har shanba" },
+    title: { ru: "Йога в парке", uz: "Bogʻda yoga" }, org: { ru: "Студия «Нафас»", uz: "«Nafas» studiyasi" },
+    about: { ru: "Занятие для любого уровня. Коврики выдаём на месте.", uz: "Har qanday daraja uchun mashgʻulot. Gilamchalar joyida beriladi." } },
+  { id: "chess", day: "sun", time: "10:00", cat: "kids", place: "park", price: 0, kids: true, cta: "signup",
+    title: { ru: "Детский шахматный турнир", uz: "Bolalar shaxmat turniri" }, org: { ru: "Шахматная школа", uz: "Shaxmat maktabi" },
+    about: { ru: "Турнир для детей от 7 до 14 лет. Регистрация до субботы.", uz: "7 yoshdan 14 yoshgacha bolalar uchun turnir. Roʻyxatdan oʻtish shanbagacha." } },
+  { id: "suzani", day: "sun", time: "10:00", cat: "expo", place: "gallery", price: 25000, cta: "ticket", repeat: { ru: "ежедневно до конца месяца", uz: "oy oxirigacha har kuni" },
+    title: { ru: "Выставка сюзане", uz: "Soʻzana koʻrgazmasi" }, org: { ru: "Галерея «Шёлковый путь»", uz: "«Ipak yoʻli» galereyasi" },
+    about: { ru: "Сорок вышивок из частных собраний, от XIX века до наших дней.", uz: "Xususiy toʻplamlardan qirqta kashta, XIX asrdan hozirgi kungacha." } },
+  { id: "standup", day: 3, time: "21:00", cat: "theatre", place: "club", price: 70000, cta: "ticket", cancelled: true,
+    title: { ru: "Стендап-вечер", uz: "Stendap kechasi" }, org: { ru: "Клуб «Сцена»", uz: "«Sahna» klubi" },
+    about: { ru: "Вечер отменён организатором. Деньги за билеты возвращает организатор.", uz: "Kecha tashkilotchi tomonidan bekor qilindi. Chipta pulini tashkilotchi qaytaradi." } },
+  { id: "afro", day: 4, time: "16:00", cat: "talk", place: "afro", price: 0, cta: "signup",
+    title: { ru: "Лекция «Город под холмом»", uz: "«Tepalik ostidagi shahar» maʼruzasi" }, org: { ru: "Музей Афросиаб", uz: "Afrosiyob muzeyi" },
+    about: { ru: "Археолог рассказывает, что нашли на городище за последние десять лет.", uz: "Arxeolog soʻnggi oʻn yilda shahar xarobasidan nimalar topilgani haqida soʻzlab beradi." } },
+  { id: "theatre", day: 6, time: "18:30", cat: "theatre", place: "puppet", price: 60000, cta: "ticket",
+    title: { ru: "Спектакль «Караван»", uz: "«Karvon» spektakli" }, org: { ru: "Молодёжный театр", uz: "Yoshlar teatri" },
+    about: { ru: "Камерная постановка о купцах Шёлкового пути. Идёт с одним антрактом.", uz: "Ipak yoʻli savdogarlari haqida kamer sahna asari. Bitta tanaffus bilan." } }
+];
+
+/* ---------- Даты ---------- */
+const today = new Date(); today.setHours(0, 0, 0, 0);
+const plus = n => { const d = new Date(today); d.setDate(d.getDate() + n); return d; };
+const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const untilSat = (6 - today.getDay() + 7) % 7;                       // сегодня суббота — ноль
+const untilSun = (7 - today.getDay()) % 7;                           // сегодня воскресенье — ноль
+const WEEKEND = today.getDay() === 0 ? [key(today)] : [key(plus(untilSat)), key(plus(untilSat + 1))];
+for (const e of EVENTS) {
+  e.date = plus(e.day === "sat" ? untilSat : e.day === "sun" ? untilSun : e.day);
+  e.key = key(e.date);
+}
+EVENTS.sort((a, b) => (a.key + a.time).localeCompare(b.key + b.time));
+
+/* ---------- Состояние и память ---------- */
+const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("afisha." + k)) ?? d; } catch { return d; } },
+                set(k, v) { try { localStorage.setItem("afisha." + k, JSON.stringify(v)); } catch { /* в закрытом режиме браузера память недоступна */ } } };
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+const inTelegram = !!(tg && tg.platform && tg.platform !== "unknown");
+const query = new URLSearchParams(location.search);
+const guessLang = () => ((inTelegram && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code) || navigator.language || "ru").startsWith("uz") ? "uz" : "ru";
+const state = {
+  lang: ["ru", "uz"].includes(query.get("lang")) ? query.get("lang") : store.get("lang", guessLang()),
+  theme: ["auto", "light", "dark"].includes(query.get("theme")) ? query.get("theme") : store.get("theme", "auto"),
+  tab: ["feed", "cal", "fav", "more"].includes(query.get("tab")) ? query.get("tab") : "feed",
+  pick: "all", day: null, kids: false, free: false, q: "", fav: new Set(store.get("fav", [])),
+  calMonth: new Date(today.getFullYear(), today.getMonth(), 1), calDay: key(today), open: null
+};
+const t = k => T[state.lang][k];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const $ = id => document.getElementById(id);
+
+/* ---------- Оформление ---------- */
+function applyTheme() {
+  const root = document.documentElement, vars = ["--bg", "--card", "--text", "--muted", "--accent", "--on-accent"];
+  vars.forEach(v => root.style.removeProperty(v));
+  if (state.theme !== "auto") { root.dataset.theme = state.theme; return; }
+  if (!inTelegram) { root.dataset.theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; return; }
+  const p = tg.themeParams || {};
+  root.dataset.theme = tg.colorScheme === "dark" ? "dark" : "light";
+  const map = { "--bg": p.secondary_bg_color, "--card": p.section_bg_color || p.bg_color, "--text": p.text_color,
+                "--muted": p.hint_color, "--accent": p.button_color, "--on-accent": p.button_text_color };
+  for (const [name, value] of Object.entries(map)) if (value) root.style.setProperty(name, value);
+}
+
+/* ---------- Мелкие куски разметки ---------- */
+const dayLabel = d => {
+  const k = key(d), base = state.lang === "uz" ? `${d.getDate()}-${MONTHS.uz[d.getMonth()]}` : `${d.getDate()} ${MONTHS.ru[d.getMonth()]}`;
+  const lead = k === key(today) ? t("today") : k === key(plus(1)) ? t("tomorrow") : WEEK[state.lang][d.getDay()];
+  return `${lead[0].toUpperCase()}${lead.slice(1)}, ${base}`;
+};
+const priceLabel = e => e.price ? `${e.price.toLocaleString("ru-RU")} ${t("sum")}` : t("free");
+const tags = e => [
+  e.cancelled ? `<span class="tag cancel">${t("cancelled")}</span>` : "",
+  e.moved && !e.cancelled ? `<span class="tag moved">${t("moved")}</span>` : "",
+  e.kids ? `<span class="tag kids">${t("kids")}</span>` : "",
+  e.repeat ? `<span class="tag repeat">↻ ${esc(e.repeat[state.lang])}</span>` : ""
+].join("");
+const card = e => `
+  <div class="card${e.cancelled ? " cancelled" : ""}" data-act="open" data-id="${e.id}" role="button" tabindex="0">
+    <div class="pic" style="background:${CATS[e.cat].bg}"><span>${CATS[e.cat].icon}</span></div>
+    <div class="info">
+      <div class="cat">${CATS[e.cat][state.lang]}</div>
+      <div class="title">${esc(e.title[state.lang])}</div>
+      <div class="meta">${e.time} · ${esc(P[e.place][state.lang])}</div>
+      <div class="price${e.price ? "" : " free"}">${priceLabel(e)}</div>
+      ${tags(e)}
+    </div>
+    <button class="heart" data-act="fav" data-id="${e.id}" aria-pressed="${state.fav.has(e.id)}" aria-label="${t("fav")}">${state.fav.has(e.id) ? "♥" : "♡"}</button>
+  </div>`;
+const grouped = list => {
+  let out = "", last = "";
+  for (const e of list) { if (e.key !== last) { out += `<h2>${dayLabel(e.date)}</h2>`; last = e.key; } out += card(e); }
+  return out;
+};
+const empty = (icon, title, hint) => `<div class="empty"><b>${icon}</b>${title}<br><small>${hint}</small></div>`;
+
+/* ---------- Экраны ---------- */
+function matches(e) {
+  if (state.kids && !e.kids) return false;
+  if (state.free && e.price) return false;
+  if (state.q) {
+    const hay = `${e.title.ru} ${e.title.uz} ${P[e.place].ru} ${P[e.place].uz} ${CATS[e.cat].ru} ${CATS[e.cat].uz}`.toLowerCase();
+    if (!hay.includes(state.q.toLowerCase())) return false;
+  }
+  if (state.day) return e.key === state.day;
+  if (state.pick === "today") return e.key === key(today);
+  if (state.pick === "tomorrow") return e.key === key(plus(1));
+  if (state.pick === "weekend") return WEEKEND.includes(e.key);
+  return true;
+}
+function drawList() {
+  const list = EVENTS.filter(matches);
+  $("list").innerHTML = list.length ? grouped(list) : empty("🔎", t("none"), t("noneHint"));
+}
+function drawFeed() {
+  const chip = (act, v, label, on) => `<button class="chip" data-act="${act}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
+  let days = "";
+  for (let i = 0; i < 14; i++) {
+    const d = plus(i), off = d.getDay() === 0 || d.getDay() === 6;
+    days += `<button class="day${off ? " off" : ""}" data-act="day" data-v="${key(d)}" aria-pressed="${state.day === key(d)}"><small>${WEEK_SHORT[state.lang][d.getDay()]}</small><b>${d.getDate()}</b></button>`;
+  }
+  $("view").innerHTML = `
+    <input class="search" id="q" type="search" placeholder="${t("search")}" aria-label="${t("search")}" value="${esc(state.q)}" autocomplete="off">
+    <div class="row">${["all", "today", "tomorrow", "weekend"].map(p => chip("pick", p, t(p), !state.day && state.pick === p)).join("")}
+      ${chip("toggle", "kids", t("kids"), state.kids)}${chip("toggle", "free", t("free"), state.free)}</div>
+    <div class="row" id="days" style="padding-top:0">${days}</div>
+    <div id="list"></div>`;
+  drawList();
+  const picked = document.querySelector('.day[aria-pressed="true"]');
+  if (picked) picked.scrollIntoView({ block: "nearest", inline: "center" });
+}
+function drawCal() {
+  const m = state.calMonth, first = (m.getDay() + 6) % 7, total = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate();
+  const busy = new Set(EVENTS.map(e => e.key));
+  let cells = [1, 2, 3, 4, 5, 6, 0].map(i => `<div class="wd">${WEEK_SHORT[state.lang][i]}</div>`).join("") + "<div></div>".repeat(first);
+  for (let n = 1; n <= total; n++) {
+    const k = key(new Date(m.getFullYear(), m.getMonth(), n));
+    cells += `<button class="cell${busy.has(k) ? " has" : ""}${k === key(today) ? " today" : ""}" data-act="calday" data-v="${k}" aria-pressed="${state.calDay === k}"${busy.has(k) || k === key(today) ? "" : " disabled"}>${n}</button>`;
+  }
+  const list = EVENTS.filter(e => e.key === state.calDay);
+  $("view").innerHTML = `
+    <div class="cal-head"><button data-act="month" data-v="-1" aria-label="←">‹</button><b>${MONTHS_NOM[state.lang][m.getMonth()]} ${m.getFullYear()}</b><button data-act="month" data-v="1" aria-label="→">›</button></div>
+    <div class="grid">${cells}</div>
+    ${list.length ? grouped(list) : empty("🗓", t("none"), t("noneHint"))}`;
+}
+function drawFav() {
+  const list = EVENTS.filter(e => state.fav.has(e.id));
+  $("view").innerHTML = list.length ? grouped(list) : empty("♡", t("favNone"), t("favHint"));
+}
+function drawMore() {
+  const seg = (act, items, current) => `<div class="seg">${items.map(([v, label]) => `<button class="chip" data-act="${act}" data-v="${v}" aria-pressed="${current === v}">${label}</button>`).join("")}</div>`;
+  $("view").innerHTML = `
+    <div class="box"><h3>${t("language")}</h3>${seg("lang", [["ru", "Русский"], ["uz", "Oʻzbekcha"]], state.lang)}</div>
+    <div class="box"><h3>${t("theme")}</h3>${seg("theme", [["auto", inTelegram ? t("auto") : t("autoWeb")], ["light", t("light")], ["dark", t("dark")]], state.theme)}</div>
+    <div class="box"><h3>${t("orgTitle")}</h3><ol class="steps">${t("orgSteps").map(s => `<li>${s}</li>`).join("")}</ol></div>
+    <div class="box"><h3>${t("about")}</h3><p class="note">${t("aboutText")}</p></div>`;
+}
+function drawSheet() {
+  const e = EVENTS.find(x => x.id === state.open);
+  document.body.classList.toggle("open", !!e);
+  if (inTelegram && tg.BackButton) e ? tg.BackButton.show() : tg.BackButton.hide();
+  if (!e) return;
+  const place = P[e.place], was = e.moved ? plus(e.moved.day) : null;
+  $("sheet").innerHTML = `
+    <div class="hero" style="background:${CATS[e.cat].bg}"><span>${CATS[e.cat].icon}</span><button class="close" data-act="close" aria-label="×">×</button></div>
+    <div class="body">
+      <div class="cat">${CATS[e.cat][state.lang]}</div>
+      <h1>${esc(e.title[state.lang])}</h1>
+      ${tags(e)}
+      <div class="facts" style="margin-top:12px">
+        <div class="fact"><i>🕒</i><div>${dayLabel(e.date)}, ${e.time}${was && !e.cancelled ? `<small>${t("moved")}: ${t("was")} ${dayLabel(was).toLowerCase()}, ${e.moved.time}</small>` : ""}</div></div>
+        <div class="fact"><i>📍</i><div>${esc(place[state.lang])}<br><button class="link" data-act="map" data-v="${place.ll}">${t("map")}</button></div></div>
+        <div class="fact"><i>💳</i><div class="price${e.price ? "" : " free"}" style="margin:0">${priceLabel(e)}</div></div>
+        <div class="fact"><i>👤</i><div>${esc(e.org[state.lang])}<small>${t("org")}</small></div></div>
+      </div>
+      <p class="about">${esc(e.about[state.lang])}</p>
+      <div class="actions">
+        <button class="btn" data-act="cta"${e.cancelled ? " disabled" : ""}>${e.cancelled ? t("cancelled") : t(e.cta)}</button>
+        <button class="btn ghost" data-act="fav" data-id="${e.id}" aria-pressed="${state.fav.has(e.id)}" aria-label="${t("fav")}">${state.fav.has(e.id) ? "♥" : "♡"}</button>
+        <button class="btn ghost" data-act="share" data-id="${e.id}" aria-label="${t("share")}">↗</button>
+      </div>
+    </div>`;
+  $("sheet").scrollTop = 0;
+}
+function draw() {
+  document.documentElement.lang = state.lang;
+  $("brand").textContent = t("brand"); $("sub").textContent = t("sub"); $("demo").textContent = t("demo");
+  document.querySelectorAll(".lang button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === state.lang));
+  $("tabs").innerHTML = [["feed", "🎟", t("feed")], ["cal", "🗓", t("cal")], ["fav", "♥", t("fav")], ["more", "⋯", t("more")]]
+    .map(([v, icon, label]) => `<button data-act="tab" data-v="${v}"${state.tab === v ? ' aria-current="page"' : ""}><i>${icon}</i>${label}</button>`).join("");
+  ({ feed: drawFeed, cal: drawCal, fav: drawFav, more: drawMore })[state.tab]();
+  drawSheet();
+}
+
+/* ---------- Действия ---------- */
+let toastTimer;
+function toast(text) { const el = $("toast"); el.textContent = text; el.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("on"), 2200); }
+function setOpen(id) {
+  state.open = id;
+  history.replaceState(null, "", id ? `#event=${id}` : location.pathname + location.search);   // у события постоянная ссылка
+  drawSheet();
+}
+function openLink(url) { inTelegram ? tg.openLink(url) : window.open(url, "_blank", "noopener"); }
+const eventLink = id => `${location.origin}${location.pathname}#event=${id}`;
+const ACT = {
+  tab: v => { state.tab = v; draw(); scrollTo(0, 0); },
+  lang: v => { state.lang = v; store.set("lang", v); draw(); },
+  theme: v => { state.theme = v; store.set("theme", v); applyTheme(); draw(); },
+  pick: v => { state.pick = v; state.day = null; drawFeed(); },
+  toggle: v => { state[v] = !state[v]; drawFeed(); },
+  day: v => { state.day = state.day === v ? null : v; drawFeed(); },
+  calday: v => { state.calDay = v; drawCal(); },
+  month: v => { state.calMonth = new Date(state.calMonth.getFullYear(), state.calMonth.getMonth() + Number(v), 1); drawCal(); },
+  open: (v, el) => setOpen(el.dataset.id),
+  close: () => setOpen(null),
+  fav: (v, el) => {
+    const id = el.dataset.id, on = !state.fav.has(id);
+    on ? state.fav.add(id) : state.fav.delete(id);
+    store.set("fav", [...state.fav]);
+    if (inTelegram && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
+    toast(on ? t("saved") : t("removed"));
+    draw();
+  },
+  map: v => openLink(`https://www.google.com/maps/search/?api=1&query=${v}`),
+  cta: () => toast(t("demoLink")),
+  share: async (v, el) => {
+    const url = eventLink(el.dataset.id);
+    try { if (navigator.share) { await navigator.share({ url }); return; } await navigator.clipboard.writeText(url); toast(t("copied")); }
+    catch { toast(url); }
+  }
+};
+document.addEventListener("click", ev => {
+  const el = ev.target.closest("[data-act]");
+  if (!el || el.disabled) return;
+  if (el.dataset.act === "open" && ev.target.closest(".heart")) return;   // сердечко внутри карточки не открывает её
+  ACT[el.dataset.act](el.dataset.v, el);
+});
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Escape" && state.open) setOpen(null);
+  if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches(".card")) { ev.preventDefault(); setOpen(ev.target.dataset.id); }
+});
+document.addEventListener("input", ev => { if (ev.target.id === "q") { state.q = ev.target.value.trim(); drawList(); } });
+window.addEventListener("hashchange", () => { state.open = (location.hash.match(/^#event=([\w-]+)/) || [])[1] || null; drawSheet(); });
+
+/* ---------- Запуск ---------- */
+if (inTelegram) {
+  tg.ready(); tg.expand();
+  tg.onEvent("themeChanged", applyTheme);
+  if (tg.BackButton) tg.BackButton.onClick(() => setOpen(null));
+} else {
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+}
+state.open = (location.hash.match(/^#event=([\w-]+)/) || [])[1] || null;
+applyTheme();
+draw();
+</script>
+</body>
+</html>
